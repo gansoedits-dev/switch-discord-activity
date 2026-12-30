@@ -14,6 +14,7 @@
 #include <curl/curl.h>
 
 #include "config.h"
+#include "nowplaying.hpp"
 #include "discord.hpp"
 #include "logging.hpp"
 #include "utilities.hpp"
@@ -272,6 +273,7 @@ int main(int argc, char* argv[])
     bool wasLoggedIn = false;
     bool postOk = true;         // false = last post failed, retry soon
     u64 lastPostRaw = 0;
+    std::string song, seenSong, postedSong;   // sys-tune
 
     // playtime of the current game: banked seconds + the running chunk
     u64 gameTid = 0;
@@ -317,6 +319,8 @@ int main(int argc, char* argv[])
         std::string dock = cfg.dockMode ? (w.docked ? " \u00b7 Docked" : " \u00b7 Handheld") : "";
         u64 start = 0;
         ActivityOpts opts;
+        opts.song = song;
+        postedSong = song;
         opts.homebrewTag = cfg.homebrewTag;
         opts.eshopButton = cfg.eshopButton;
         if (!cfg.icon)
@@ -523,6 +527,11 @@ int main(int argc, char* argv[])
                 snprintf(w.name, sizeof(w.name), "No game open - hidden (settings)");
             }
 
+            // a track must be seen on two polls, so skipping songs doesn't spam Discord
+            std::string nowSong = sysTuneTrack();
+            if (nowSong == seenSong) song = nowSong;
+            seenSong = nowSong;
+
             u64 now = getRawNowSec();
             if (w != cur) {
                 // must be seen on two polls in a row (~2 s) so a quick overlay
@@ -541,6 +550,9 @@ int main(int argc, char* argv[])
                 else if (!postOk && (now - lastPostRaw >= 30 || (waitingForNet && networkReady()))) {
                     writeToLog("[SwitchRPC] Retrying failed post.");
                     post(cur, false);
+                }
+                else if (song != postedSong && now - lastPostRaw >= 5) {
+                    post(cur, true);   // in place: the timer stays
                 }
                 // keep the session alive (Discord drops it after ~20 min); a
                 // paused session also gets its "played" time refreshed

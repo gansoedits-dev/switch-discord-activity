@@ -21,6 +21,7 @@
 struct ActivityOpts {
     const char* state = nullptr;  ///< replaces the whole second line
     const char* icon = nullptr;   ///< image URL instead of the title's icon ("" = no image)
+    std::string song;             ///< sys-tune track, put first on the second line
     std::string extra;            ///< appended to the default second line, e.g. " · Docked · 152 h total"
     bool homebrewTag = true;      ///< "(homebrew)" for titles without an official icon
     bool eshopButton = false;     ///< "Nintendo eShop" button for games the eShop knows

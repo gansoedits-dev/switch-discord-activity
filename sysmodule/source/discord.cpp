@@ -520,6 +520,15 @@ bool discordCreateHeadlessSession(u64 titleId, std::string titleName, u64 startR
         stateStr = kind == Icon_Homebrew && opts.homebrewTag ? "on Nintendo Switch (homebrew)" : "on Nintendo Switch";
         stateStr += opts.extra;
     }
+    if (!opts.song.empty()) {
+        stateStr = "\u266a " + opts.song + " \u00b7 " + stateStr;
+        if (stateStr.size() > 128) {             // Discord's limit
+            size_t n = 125;
+            while (n > 0 && (stateStr[n] & 0xC0) == 0x80) n--;   // don't split UTF-8
+            stateStr.resize(n);
+            stateStr += "...";
+        }
+    }
     const char* state = stateStr.c_str();
 
     // "Nintendo eShop" button - only games the eShop actually lists
