@@ -6,7 +6,7 @@ Discord Rich Presence for a modded Nintendo Switch, **with no PC**. The console 
 
 Based on [llsc12/SwitchRPC](https://github.com/llsc12/SwitchRPC). See [what's different](#differences-from-llsc12switchrpc).
 
-## Features
+## Features 
 
 - **Name** read from the game itself, in the console's language.
 - **Icon:**
