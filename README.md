@@ -1,6 +1,6 @@
 # Switch Discord Activity
 
-Discord Rich Presence for a modded Nintendo Switch, **with no PC**. The console sets your Discord status by itself: log in once with your phone, and from then on Discord shows what you play.
+Discord Rich Presence for a modded Nintendo Switch, **with no PC**. The console sets your Discord status by itself: log in once with your phone, and from then on Discord shows what you play. 
 
 ![Discord status from a Switch](docs/discord-status.png)
 
