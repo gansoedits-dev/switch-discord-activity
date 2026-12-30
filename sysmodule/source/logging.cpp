@@ -18,18 +18,10 @@ void writeToLog(const char* format, ...) {
     FILE* f = fopen(LOG_FILE_PATH, "a");
     if (!f) return;
 
-    u64 timestamp;
-    if (R_FAILED(timeGetCurrentTime(TimeType_Default, &timestamp))) {
-        timestamp = time(NULL);
-    } 
-    TimeLocationName location;
-    timeGetDeviceLocationName(&location);
-    static TimeZoneRule rule; // 16kb, keep it off the tiny sysmodule stack
-    timeLoadTimeZoneRule(&location, &rule);
-    TimeCalendarTime t;
-    timeToCalendarTime(&rule, timestamp, &t, nullptr);
-    
-    fprintf(f, "[%02d:%02d:%02d] ", t.hour, t.minute, t.second);
+    time_t timestamp = time(NULL);
+    struct tm t = {};
+    localtime_r(&timestamp, &t);
+    fprintf(f, "[%02d:%02d:%02d] ", t.tm_hour, t.tm_min, t.tm_sec);
 
     va_list args;
     va_start(args, format);

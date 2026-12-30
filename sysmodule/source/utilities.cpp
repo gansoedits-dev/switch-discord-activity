@@ -924,9 +924,7 @@ u64 nowSec() {
 
 u64 getRawNowSec() {
     u64 rawLocal = 0;
-    if (R_FAILED(timeGetCurrentTime(TimeType_Default, &rawLocal)) || rawLocal == 0) {
-        rawLocal = (u64)time(NULL);
-    }
+    rawLocal = (u64)time(NULL);
     return rawLocal;
 }
 

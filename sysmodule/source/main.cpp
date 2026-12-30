@@ -27,6 +27,20 @@
 #define INNER_HEAP_SIZE 0x80000
 
 #ifdef __cplusplus
+// The console has very few time-service sessions for all processes together and
+// timeInitialize() takes several. Read the clock once, then let them go: time()
+// keeps working from the system tick.
+extern "C" void __libnx_init_time(void);
+static void syncClock() {
+    if (R_FAILED(smInitialize()))
+        return;
+    if (R_SUCCEEDED(timeInitialize())) {
+        __libnx_init_time();
+        timeExit();
+    }
+    smExit();
+}
+
 extern "C" {
 #endif
 
@@ -75,7 +89,6 @@ void __appInit(void)
     if (R_FAILED(rc))
         diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_InitFail_FS));
 
-    timeInitialize(); // time() for log timestamps, the refresh timer and token expiry
     nifmInitialize(NifmServiceType_System);
 
     // Disable this if you don't want to use the SD card filesystem.
@@ -111,6 +124,8 @@ void __appInit(void)
 	apmInitialize();                                  // docked / handheld
 	psmInitialize();                                  // charger (battery saver)
 
+    syncClock();
+
     // Close the service manager session.
     smExit();
 }
@@ -142,7 +157,6 @@ void __appExit(void)
     nsExit();
     pmdmntExit();
     nifmExit();
-    timeExit();
 
     // Close extra services you added to __appInit here.
     fsdevUnmountAll(); // Disable this if you don't want to use the SD card filesystem.
@@ -439,6 +453,7 @@ int main(int argc, char* argv[])
         if (g_wokeFromSleep) {
             g_wokeFromSleep = false;
             g_asleep = false;
+            syncClock();   // the system tick may not count sleep
             needCleanup = true;
             writeToLog("[SwitchRPC] Wake from sleep (PSC).");
             cur = Want();
