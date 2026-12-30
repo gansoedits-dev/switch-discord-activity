@@ -15,4 +15,4 @@
 #define AUTH_SHIM         "https://static.llsc12.me/discord"
 
 // Where the app looks for updates (GitHub releases).
-#define GITHUB_REPO "saekaze/switch-discord-activity"
+#define GITHUB_REPO "gansoedits-dev/switch-discord-activity"
