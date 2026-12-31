@@ -1,4 +1,5 @@
 #pragma once
+#include <curl/curl.h>
 
 #include <string>
 #include <switch.h>
@@ -84,6 +85,9 @@ struct Settings {
     bool operator!=(const Settings& o) const { return !(*this == o); }
 };
 Settings loadSettings();
+/// curl_easy_perform, but if the console's DNS can't resolve `host` (covers
+/// only), asks 1.1.1.1 over HTTPS for the address and tries once more.
+CURLcode performWithDnsFallback(CURL* curl, const char* host, std::string* response);
 bool uploadCover(FILE* f, long off, size_t len, bool png, std::string& out_url);
 
 /// TV mode: the console runs in boost mode while docked.

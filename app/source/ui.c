@@ -119,7 +119,7 @@ static const char *const help_texts[Item_Count][2] = {
     [Set_BatterySaver] = { "Module fully idle in sleep (status cleared); checks less often on battery.",
                          "スリープ中はモジュールを完全に休止し、バッテリー駆動中は確認の間隔を長くします。" },
     [Set_Music]      = { "Shows what sys-tune is playing.", "sys-tuneで再生中の曲を表示します。" },
-    [Set_MusicCard]  = { "A \"Listening to\" card of its own, apart from the game.", "ゲームとは別のカードで表示します。" },
+    [Set_MusicCard]  = { "Own card. Needs an app ID in config/switchrpc_music_app.txt.", "別カード表示。config/switchrpc_music_app.txt にアプリIDが必要です。" },
     [Set_MusicCover] = { "Uploads the cover to a public image host.", "ジャケット画像を公開ホストにアップロードします。" },
     [Item_Login]     = { "Log in once with your phone - then it works on its own.",
                          "スマホで一度ログインするだけで、あとは自動で動作します。" },

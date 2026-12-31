@@ -369,7 +369,7 @@ static bool uploadTo(bool catbox, IconReader& reader, std::string& out_url) {
 
     const char* host = catbox ? "catbox" : "freeimage";
     writeToLog("[Icon] Uploading to %s (%zu bytes)...", host, reader.size);
-    CURLcode res = curl_easy_perform(curl);
+    CURLcode res = performWithDnsFallback(curl, catbox ? "catbox.moe" : "freeimage.host", &response);
     long code = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
     curl_slist_free_all(headers);
@@ -398,6 +398,58 @@ static bool uploadTo(bool catbox, IconReader& reader, std::string& out_url) {
     if (!ok)
         writeToLog("[Icon] %s answer had no image link", host);
     return ok;
+}
+
+static size_t appendSmall(char* p, size_t s, size_t n, void* out) {
+    std::string* b = static_cast<std::string*>(out);
+    if (b->size() + s * n > 24 * 1024) return 0;   // small heap
+    b->append(p, s * n);
+    return s * n;
+}
+
+static std::string dohLookup(const char* host) {
+    CURL* c = curl_easy_init();
+    if (!c) return "";
+    std::string body, ip;
+    std::string url = std::string("https://1.1.1.1/dns-query?type=A&name=") + host;
+    struct curl_slist* h = curl_slist_append(NULL, "accept: application/dns-json");
+    curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(c, CURLOPT_HTTPHEADER, h);
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(c, CURLOPT_TIMEOUT, 10L);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, appendSmall);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &body);
+    CURLcode res = curl_easy_perform(c);
+    curl_slist_free_all(h);
+    curl_easy_cleanup(c);
+    if (res != CURLE_OK) { writeToLog("[DNS] 1.1.1.1 unreachable: %s", curl_easy_strerror(res)); return ""; }
+    json_object *root = json_tokener_parse(body.c_str()), *answers, *v;
+    if (root && json_object_object_get_ex(root, "Answer", &answers)) {
+        for (size_t i = 0; i < json_object_array_length(answers) && ip.empty(); i++) {
+            json_object* a = json_object_array_get_idx(answers, i);
+            if (json_object_object_get_ex(a, "type", &v) && json_object_get_int(v) == 1 &&
+                json_object_object_get_ex(a, "data", &v))
+                ip = json_object_get_string(v);
+        }
+    }
+    json_object_put(root);
+    return ip;
+}
+
+CURLcode performWithDnsFallback(CURL* curl, const char* host, std::string* response) {
+    CURLcode res = curl_easy_perform(curl);
+    if (res != CURLE_COULDNT_RESOLVE_HOST) return res;
+    std::string ip = dohLookup(host);
+    if (ip.empty()) return res;
+    writeToLog("[DNS] %s -> %s (from 1.1.1.1)", host, ip.c_str());
+    struct curl_slist* map = curl_slist_append(NULL, (std::string(host) + ":443:" + ip).c_str());
+    curl_easy_setopt(curl, CURLOPT_RESOLVE, map);
+    if (response) response->clear();
+    res = curl_easy_perform(curl);
+    curl_easy_setopt(curl, CURLOPT_RESOLVE, NULL);
+    curl_slist_free_all(map);
+    return res;
 }
 
 bool uploadCover(FILE* f, long off, size_t len, bool png, std::string& out_url) {

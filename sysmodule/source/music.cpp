@@ -12,12 +12,24 @@
 #include "tags.hpp"
 #include "config.h"
 
+#define APP_ID_PATH "sdmc:/config/switchrpc_music_app.txt"
 #define COVERS_PATH "sdmc:/config/switchrpc_covers"
 #define API "https://gaming-sdk.com/api/v9/users/@me/headless-sessions"
 
 static std::string s_token, s_path, s_seen;   // session, track on the card, last poll
 static u64 s_postedAt = 0, s_start = 0;
 static bool s_ok = false;
+static std::string s_rejected;                // app ID Discord wouldn't use
+
+// Discord draws one card per application, so the music needs its own
+static std::string musicAppId() {
+    char buf[32] = "";
+    if (FILE* f = fopen(APP_ID_PATH, "r")) {
+        if (fscanf(f, "%20[0-9]", buf) != 1) buf[0] = 0;
+        fclose(f);
+    }
+    return strlen(buf) >= 17 ? buf : "";
+}
 
 // Discord wants 2..128 bytes; never split a UTF-8 character
 static std::string fit(std::string s) {
@@ -43,11 +55,12 @@ void musicStop() {
 }
 
 static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durSec) {
+    const std::string appId = musicAppId();
     json_object *body = json_object_new_object(), *list = json_object_new_array(),
                 *a = json_object_new_object(), *ts = json_object_new_object(), *as = json_object_new_object();
     json_object_object_add(a, "type", json_object_new_int(2));   // Listening
     add(a, "flags", "0");
-    add(a, "application_id", DISCORD_CLIENT_ID);
+    add(a, "application_id", appId);
     add(a, "platform", "desktop");
     add(a, "name", "sys-tune");
     add(a, "details", fit(t.title));
@@ -76,7 +89,13 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
     }
     json_object_put(body);
     writeToLog("[Music] Discord answered (%s): %.600s", ok ? "ok" : "error", response.c_str());
-    if (!ok) { s_token.clear(); return false; }
+    if (!ok) {
+        s_token.clear();
+        if (response.find("\"code\"") != std::string::npos && response.find("401") == std::string::npos &&
+            response.find("retry_after") == std::string::npos)
+            s_rejected = appId;               // fall back to the note on the game
+        return false;
+    }
     json_object *r = json_tokener_parse(response.c_str()), *tok;
     if (r && json_object_object_get_ex(r, "token", &tok)) {
         if (s_token != json_object_get_string(tok)) {
@@ -84,6 +103,13 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
             saveSessionTokenToFile(s_token);
         }
     } else ok = false;
+    json_object *list2, *id;
+    if (ok && json_object_object_get_ex(r, "activities", &list2) && json_object_array_length(list2) &&
+        json_object_object_get_ex(json_object_array_get_idx(list2, 0), "application_id", &id) &&
+        appId != json_object_get_string(id)) {
+        writeToLog("[Music] Discord replaced the application ID: a second card isn't possible this way.");
+        s_rejected = appId;
+    }
     json_object_put(r);
     return ok;
 }
@@ -116,7 +142,7 @@ static std::string appleCover(const Tags& t) {
         return s * n;
     });
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &body);
-    CURLcode res = curl_easy_perform(c);
+    CURLcode res = performWithDnsFallback(c, "itunes.apple.com", &body);
     curl_easy_cleanup(c);
     if (res != CURLE_OK) { writeToLog("[Music] Apple cover search failed: %s", curl_easy_strerror(res)); return ""; }
 
@@ -172,7 +198,8 @@ std::string musicTick(const Settings& cfg, bool online) {
     size_t dot = name.find_last_of('.');
     if (dot != std::string::npos && dot > 0) name.erase(dot);
 
-    if (!cfg.musicCard) {
+    std::string appId = musicAppId();
+    if (!cfg.musicCard || appId.empty() || appId == s_rejected) {
         musicStop();
         if (name == inlineSeen) inlineSong = name;
         inlineSeen = name;
@@ -188,14 +215,18 @@ std::string musicTick(const Settings& cfg, bool online) {
     bool due = t - s_postedAt >= (s_ok ? 600 : 30);
     if (!changed && !seeked && !due) return "";
 
-    if ((changed || seeked) && !s_token.empty() && deleteSessionToken(s_token))
-        s_token.clear();                 // in place, Discord keeps the old picture and bar
+    std::string old;
+    if (changed || seeked) {             // new session first, then drop the old: no gap
+        old = s_token;
+        s_token.clear();
+    }
     Tags tags = readTags(now.path.c_str());
     writeToLog("[Music] File %s | title '%s' | artist '%s' | cover %zu bytes", now.path.c_str(),
                tags.title.c_str(), tags.artist.c_str(), tags.coverLen);
     if (tags.title.empty()) tags.title = name;
     std::string cover = cfg.musicCover ? coverUrl(now.path, tags) : "";
     s_ok = post(tags, cover, start, now.dur);
+    if (!old.empty()) deleteSessionToken(old);
     s_path = now.path;
     s_start = start;
     s_postedAt = t;
