@@ -14,7 +14,7 @@
 #include <curl/curl.h>
 
 #include "config.h"
-#include "nowplaying.hpp"
+#include "music.hpp"
 #include "discord.hpp"
 #include "logging.hpp"
 #include "utilities.hpp"
@@ -287,7 +287,7 @@ int main(int argc, char* argv[])
     bool wasLoggedIn = false;
     bool postOk = true;         // false = last post failed, retry soon
     u64 lastPostRaw = 0;
-    std::string song, seenSong, postedSong;   // sys-tune
+    std::string song, postedSong;   // sys-tune, when it has no card of its own
 
     // playtime of the current game: banked seconds + the running chunk
     u64 gameTid = 0;
@@ -465,6 +465,7 @@ int main(int argc, char* argv[])
         bool loggedIn = isLoggedIn();
         if (wasLoggedIn && !loggedIn && !g_asleep) {
             writeToLog("[SwitchRPC] Logged out, clearing presence.");
+            musicStop();
             discordLogout();
             cur = Want();
             pending = Want();
@@ -542,10 +543,7 @@ int main(int argc, char* argv[])
                 snprintf(w.name, sizeof(w.name), "No game open - hidden (settings)");
             }
 
-            // a track must be seen on two polls, so skipping songs doesn't spam Discord
-            std::string nowSong = sysTuneTrack();
-            if (nowSong == seenSong) song = nowSong;
-            seenSong = nowSong;
+            song = musicTick(cfg, networkReady());
 
             u64 now = getRawNowSec();
             if (w != cur) {
@@ -594,6 +592,7 @@ int main(int argc, char* argv[])
         // stop polling until we wake, then let the psc thread ack
         if (g_sleepPending) {
             g_sleepPending = false;
+            if (networkReady()) musicStop();
             if (playStartRaw) {                // bank the playtime, the timer resumes minus sleep
                 played += getRawNowSec() - playStartRaw;
                 playStartRaw = 0;

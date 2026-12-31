@@ -118,6 +118,9 @@ static const char *const help_texts[Item_Count][2] = {
                          "フォワーダーなどeショップにないソフトに「(homebrew)」と表記します。" },
     [Set_BatterySaver] = { "Module fully idle in sleep (status cleared); checks less often on battery.",
                          "スリープ中はモジュールを完全に休止し、バッテリー駆動中は確認の間隔を長くします。" },
+    [Set_Music]      = { "Shows what sys-tune is playing.", "sys-tuneで再生中の曲を表示します。" },
+    [Set_MusicCard]  = { "A \"Listening to\" card of its own, apart from the game.", "ゲームとは別のカードで表示します。" },
+    [Set_MusicCover] = { "Uploads the cover to a public image host.", "ジャケット画像を公開ホストにアップロードします。" },
     [Item_Login]     = { "Log in once with your phone - then it works on its own.",
                          "スマホで一度ログインするだけで、あとは自動で動作します。" },
     [Item_Test]      = { "Sends a test status to Discord and shows every step.",
@@ -575,7 +578,7 @@ void ui_menu(const MenuModel *m) {
     for (int i = Item_FirstToggle; i <= Item_LastToggle; i++) {
         int k = i - Item_FirstToggle;
         int x = k < TOGGLE_ROWS ? X0 : COL2;
-        row(x, y + 30 + (k % TOGGLE_ROWS) * 30, COL_W, m->sel == i, !on, tr_setting(i), m->set[i]);
+        row(x, y + 30 + (k % TOGGLE_ROWS) * 26, COL_W, m->sel == i, !on, tr_setting(i), m->set[i]);
     }
 
     // account & tools

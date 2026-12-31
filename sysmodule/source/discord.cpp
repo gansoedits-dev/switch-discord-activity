@@ -441,7 +441,7 @@ bool authenticatedRequest(const char* url, const char* method, struct curl_slist
 // Deletes one session. True when it's gone: deleted, or Discord doesn't know
 // it anymore. A rejected login (401) is NOT "gone" - that used to drop
 // sessions that were still showing, so they stayed on Discord for good.
-static bool deleteSessionToken(const std::string& token) {
+bool deleteSessionToken(const std::string& token) {
     json_object* json_body = json_object_new_object();
     json_object_object_add(json_body, "token", json_object_new_string(token.c_str()));
     const char* body = json_object_get_string(json_body);

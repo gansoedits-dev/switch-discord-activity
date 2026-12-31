@@ -69,3 +69,8 @@ void discordCleanupStaleSessions();
  * Call when the user logs out from the config app.
  */
 void discordLogout();
+
+// shared with the music card
+bool authenticatedRequest(const char* url, const char* method, struct curl_slist* headers, const char* body, std::string* response);
+bool deleteSessionToken(const std::string& token);
+void saveSessionTokenToFile(const std::string& token);

@@ -23,6 +23,9 @@ typedef enum {
     Set_Button,        // eShop button
     Set_HbTag,         // "(homebrew)"
     Set_BatterySaver,  // sleep clears the status, slower polling on battery
+    Set_Music,         // sys-tune track
+    Set_MusicCard,     // its own card
+    Set_MusicCover,    // cover art
     Set_Count
 } SettingId;
 
@@ -30,10 +33,12 @@ typedef enum {
 static const char *const SETTING_KEYS[Set_Count] = {
     "enabled", "paused", "system_screens", "show_timer", "show_icon", "show_game_name",
     "dock_mode", "total_playtime", "paused_time", "eshop_button", "homebrew_tag", "battery_saver",
+    "music", "music_card", "music_cover",
 };
 
 static const bool SETTING_DEFAULTS[Set_Count] = {
     true, true, true, true, true, true, true, true, true, true, true, false,
+    true, true, true,
 };
 
 // { English, Japanese }, same order as SettingId
@@ -50,6 +55,9 @@ static const char *const SETTING_LABELS[Set_Count][2] = {
     { "eShop button", "eショップボタン" },
     { "\"(homebrew)\" tag", "「(homebrew)」表記" },
     { "Battery saver", "バッテリー節約" },
+    { "Music (sys-tune)", "音楽 (sys-tune)" },
+    { "Separate music card", "音楽を別カードに" },
+    { "Album cover", "アルバムアート" },
 };
 
 // language: 0 = English, 1 = Japanese, -1 = not chosen yet (follow the console)

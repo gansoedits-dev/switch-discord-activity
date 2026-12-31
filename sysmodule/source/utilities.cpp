@@ -305,13 +305,21 @@ struct IconReader {
     const u8* data;
     size_t size;
     size_t pos;
+    FILE* file = nullptr;   // set: read from the file at `base`
+    long base = 0;
+    bool png = false;
 };
 
 static size_t iconRead(char* buffer, size_t size, size_t nitems, void* arg) {
     IconReader* r = (IconReader*)arg;
     size_t n = size * nitems;
     if (n > r->size - r->pos) n = r->size - r->pos;
-    memcpy(buffer, r->data + r->pos, n);
+    if (r->file) {
+        fseek(r->file, r->base + (long)r->pos, SEEK_SET);
+        n = fread(buffer, 1, n, r->file);
+    } else {
+        memcpy(buffer, r->data + r->pos, n);
+    }
     r->pos += n;
     return n;
 }
@@ -339,8 +347,8 @@ static bool uploadTo(bool catbox, IconReader& reader, std::string& out_url) {
         part = curl_mime_addpart(mime); curl_mime_name(part, "format"); curl_mime_data(part, "json", CURL_ZERO_TERMINATED);
         part = curl_mime_addpart(mime); curl_mime_name(part, "source");
     }
-    curl_mime_filename(part, "icon.jpg");
-    curl_mime_type(part, "image/jpeg");
+    curl_mime_filename(part, reader.png ? "cover.png" : "icon.jpg");
+    curl_mime_type(part, reader.png ? "image/png" : "image/jpeg");
     // stream straight from the control data instead of copying 100+ KB
     curl_mime_data_cb(part, (curl_off_t)reader.size, iconRead, iconSeek, NULL, &reader);
 
@@ -390,6 +398,11 @@ static bool uploadTo(bool catbox, IconReader& reader, std::string& out_url) {
     if (!ok)
         writeToLog("[Icon] %s answer had no image link", host);
     return ok;
+}
+
+bool uploadCover(FILE* f, long off, size_t len, bool png, std::string& out_url) {
+    IconReader reader = { nullptr, len, 0, f, off, png };
+    return uploadTo(true, reader, out_url) || uploadTo(false, reader, out_url);
 }
 
 static bool uploadOwnIcon(u64 titleId, std::string& out_url) {
@@ -662,6 +675,9 @@ Settings loadSettings() {
         if (sscanf(line, " %63[a-z_] = %d", key, &val) != 2) continue;
         bool on = val != 0;
         if (!strcmp(key, "enabled"))             st.enabled = on;
+        else if (!strcmp(key, "music"))          st.music = on;
+        else if (!strcmp(key, "music_card"))     st.musicCard = on;
+        else if (!strcmp(key, "music_cover"))    st.musicCover = on;
         else if (!strcmp(key, "paused"))         st.paused = on;
         else if (!strcmp(key, "system_screens")) st.systemScreens = on;
         else if (!strcmp(key, "show_timer"))     st.timer = on;

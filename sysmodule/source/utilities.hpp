@@ -69,17 +69,22 @@ struct Settings {
     bool eshopButton = true;    ///< "Nintendo eShop" button for Switch games
     bool homebrewTag = true;    ///< "(homebrew)" for forwarders & co
     bool batterySaver = false;  ///< sleep clears the status, slower polling on battery
+    bool music = true;          ///< show the sys-tune track
+    bool musicCard = true;      ///< its own "Listening to" card (off: on the game status)
+    bool musicCover = true;     ///< upload and show the cover
 
     bool operator==(const Settings& o) const {
         return enabled == o.enabled && paused == o.paused && systemScreens == o.systemScreens &&
                timer == o.timer && icon == o.icon && gameName == o.gameName && pausedTime == o.pausedTime &&
                dockMode == o.dockMode && totalPlaytime == o.totalPlaytime &&
                eshopButton == o.eshopButton && homebrewTag == o.homebrewTag &&
-               batterySaver == o.batterySaver;
+               batterySaver == o.batterySaver && music == o.music && musicCard == o.musicCard &&
+               musicCover == o.musicCover;
     }
     bool operator!=(const Settings& o) const { return !(*this == o); }
 };
 Settings loadSettings();
+bool uploadCover(FILE* f, long off, size_t len, bool png, std::string& out_url);
 
 /// TV mode: the console runs in boost mode while docked.
 bool isDocked();

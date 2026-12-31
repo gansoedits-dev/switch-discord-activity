@@ -24,7 +24,7 @@ enum {
     Item_Lang,
     Item_Count
 };
-#define TOGGLE_ROWS 6  // toggles are shown in two columns of 6
+#define TOGGLE_ROWS 7  // toggles are shown in two columns of 7
 
 typedef enum { Tone_Normal, Tone_Good, Tone_Warn, Tone_Bad } Tone;
 
