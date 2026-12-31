@@ -33,6 +33,8 @@ static void add(json_object* o, const char* k, const std::string& v) {
     json_object_object_add(o, k, json_object_new_string(v.c_str()));
 }
 
+const std::string& musicSessionToken() { return s_token; }
+
 void musicStop() {
     if (!s_token.empty() && deleteSessionToken(s_token)) s_token.clear();
     s_path.clear();
@@ -42,7 +44,7 @@ void musicStop() {
 static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durSec) {
     json_object *body = json_object_new_object(), *list = json_object_new_array(),
                 *a = json_object_new_object(), *ts = json_object_new_object(), *as = json_object_new_object();
-    add(a, "type", "2");                 // Listening
+    json_object_object_add(a, "type", json_object_new_int(2));   // Listening
     add(a, "flags", "0");
     add(a, "application_id", DISCORD_CLIENT_ID);
     add(a, "platform", "desktop");
@@ -65,7 +67,8 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
     struct curl_slist* hd = curl_slist_append(NULL, "Content-Type: application/json; charset=utf-8");
     bool ok = authenticatedRequest(API, "POST", hd, json_object_get_string(body), &response);
     json_object_put(body);
-    if (!ok) { writeToLog("[Music] Discord refused the card: %s", response.c_str()); s_token.clear(); return false; }
+    writeToLog("[Music] Discord answered (%s): %.600s", ok ? "ok" : "error", response.c_str());
+    if (!ok) { s_token.clear(); return false; }
     json_object *r = json_tokener_parse(response.c_str()), *tok;
     if (r && json_object_object_get_ex(r, "token", &tok)) {
         if (s_token != json_object_get_string(tok)) {
@@ -130,6 +133,8 @@ std::string musicTick(const Settings& cfg, bool online) {
     if ((changed || seeked) && !s_token.empty() && deleteSessionToken(s_token))
         s_token.clear();                 // in place, Discord keeps the old picture and bar
     Tags tags = readTags(now.path.c_str());
+    writeToLog("[Music] File %s | title '%s' | artist '%s' | cover %zu bytes", now.path.c_str(),
+               tags.title.c_str(), tags.artist.c_str(), tags.coverLen);
     if (tags.title.empty()) tags.title = name;
     std::string cover = cfg.musicCover && tags.coverLen ? coverUrl(now.path, tags) : "";
     s_ok = post(tags, cover, start, now.dur);

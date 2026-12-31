@@ -8,3 +8,5 @@
 std::string musicTick(const Settings& cfg, bool online);
 /// Removes the card (sleep, logout, shutdown). The next tick posts it again.
 void musicStop();
+/// Token of the card's session, so the stale-session cleanup leaves it alone.
+const std::string& musicSessionToken();

@@ -15,6 +15,7 @@
 #include <json-c/json.h>
 #include <curl/curl.h>
 
+#include "music.hpp"
 #include "config.h"
 #include "discord.hpp"
 #include "logging.hpp"
@@ -476,6 +477,7 @@ void discordCleanupStaleSessions() {
     bool currentGone = false;
     for (const std::string& token : tokens) {
         if (keepCurrent && token == sessionToken) continue;
+        if (token == musicSessionToken()) { kept.push_back(token); continue; }
         writeToLog("[Discord] Deleting stale headless session...");
         // kept unless it's really gone (offline, login refused, Discord down...)
         bool gone = deleteSessionToken(token);
