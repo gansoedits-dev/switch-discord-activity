@@ -723,6 +723,11 @@ void discordDeleteHeadlessSession() {
     writeToLog(gone ? "[Discord] Session deleted." : "[Discord] Couldn't delete the session now, will retry.");
 }
 
+void discordForceRefresh() {
+    authToken = "";
+    authTokenExpiry = 0;
+}
+
 void discordLogout() {
     writeToLog("[Discord] Logging out - dropping session and stored tokens.");
     // delete the active session + any leftovers. these authenticate, which may

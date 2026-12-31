@@ -4,6 +4,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include <map>
+#include <string.h>
 #include "music.hpp"
 #include "discord.hpp"
 #include "logging.hpp"
@@ -64,8 +65,15 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
     if (!s_token.empty()) add(body, "token", s_token);
 
     std::string response;
-    struct curl_slist* hd = curl_slist_append(NULL, "Content-Type: application/json; charset=utf-8");
-    bool ok = authenticatedRequest(API, "POST", hd, json_object_get_string(body), &response);
+    bool ok = false;
+    for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+        response.clear();
+        struct curl_slist* hd = curl_slist_append(NULL, "Content-Type: application/json; charset=utf-8");
+        ok = authenticatedRequest(API, "POST", hd, json_object_get_string(body), &response);
+        if (ok || response.find("401") == std::string::npos) break;
+        writeToLog("[Music] Got 401, logging in again and retrying.");
+        discordForceRefresh();
+    }
     json_object_put(body);
     writeToLog("[Music] Discord answered (%s): %.600s", ok ? "ok" : "error", response.c_str());
     if (!ok) { s_token.clear(); return false; }
@@ -80,12 +88,55 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
     return ok;
 }
 
+// Apple's public album art search: nothing to upload, and it works where the
+// image hosts don't resolve. Only accepted when the artist matches.
+static std::string appleCover(const Tags& t) {
+    if (t.artist.empty() || t.album.empty()) return "";
+    CURL* c = curl_easy_init();
+    if (!c) return "";
+    std::string term = t.artist + " " + t.album, out, body;
+    char* esc = curl_easy_escape(c, term.c_str(), 0);
+    std::string url = std::string("https://itunes.apple.com/search?media=music&entity=album&limit=5&term=") + (esc ? esc : "");
+    curl_free(esc);
+    curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 8L);
+    curl_easy_setopt(c, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, +[](char* p, size_t s, size_t n, void* u) -> size_t {
+        std::string* b = static_cast<std::string*>(u);
+        if (b->size() + s * n > 24 * 1024) return 0;      // small heap
+        b->append(p, s * n);
+        return s * n;
+    });
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &body);
+    CURLcode res = curl_easy_perform(c);
+    curl_easy_cleanup(c);
+    if (res != CURLE_OK) { writeToLog("[Music] Apple cover search failed: %s", curl_easy_strerror(res)); return ""; }
+
+    json_object *root = json_tokener_parse(body.c_str()), *list, *v;
+    if (root && json_object_object_get_ex(root, "results", &list)) {
+        for (size_t i = 0; i < json_object_array_length(list) && out.empty(); i++) {
+            json_object* r = json_object_array_get_idx(list, i);
+            if (!json_object_object_get_ex(r, "artistName", &v) ||
+                !strcasestr(json_object_get_string(v), t.artist.c_str())) continue;
+            if (json_object_object_get_ex(r, "artworkUrl100", &v)) out = json_object_get_string(v);
+        }
+    }
+    json_object_put(root);
+    size_t p = out.find("100x100");
+    if (p != std::string::npos) out.replace(p, 7, "512x512");
+    writeToLog("[Music] Apple cover: %s", out.empty() ? "not found" : out.c_str());
+    return out;
+}
+
 // uploaded covers, one per album: "key url" lines on the SD card
 static std::string coverUrl(const std::string& path, const Tags& t) {
     static std::map<std::string, bool> failed;
     u64 hash = 1469598103934665603ULL;
     std::string id = t.album.empty() ? path : t.artist + "|" + t.album;
     id += "|" + std::to_string(t.coverLen);
+
     for (unsigned char c : id) hash = (hash ^ c) * 1099511628211ULL;
     char key[17], k[17], url[256];
     snprintf(key, sizeof(key), "%016llx", (unsigned long long)hash);
@@ -96,8 +147,9 @@ static std::string coverUrl(const std::string& path, const Tags& t) {
     }
     std::string out;
     if (failed.count(key)) return "";
-    FILE* mp3 = fopen(path.c_str(), "rb");
-    if (mp3 && uploadCover(mp3, t.coverOff, t.coverLen, t.png, out)) {
+    out = appleCover(t);
+    FILE* mp3 = out.empty() && t.coverLen ? fopen(path.c_str(), "rb") : nullptr;
+    if (!out.empty() || (mp3 && uploadCover(mp3, t.coverOff, t.coverLen, t.png, out))) {
         if (FILE* f = fopen(COVERS_PATH, "a")) { fprintf(f, "%s %s\n", key, out.c_str()); fclose(f); }
     } else failed[key] = true;
     if (mp3) fclose(mp3);
@@ -136,7 +188,7 @@ std::string musicTick(const Settings& cfg, bool online) {
     writeToLog("[Music] File %s | title '%s' | artist '%s' | cover %zu bytes", now.path.c_str(),
                tags.title.c_str(), tags.artist.c_str(), tags.coverLen);
     if (tags.title.empty()) tags.title = name;
-    std::string cover = cfg.musicCover && tags.coverLen ? coverUrl(now.path, tags) : "";
+    std::string cover = cfg.musicCover ? coverUrl(now.path, tags) : "";
     s_ok = post(tags, cover, start, now.dur);
     s_path = now.path;
     s_start = start;

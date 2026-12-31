@@ -69,6 +69,8 @@ void discordCleanupStaleSessions();
  * Call when the user logs out from the config app.
  */
 void discordLogout();
+/// Drops the access token so the next request logs in again (after a 401).
+void discordForceRefresh();
 
 // shared with the music card
 bool authenticatedRequest(const char* url, const char* method, struct curl_slist* headers, const char* body, std::string* response);
