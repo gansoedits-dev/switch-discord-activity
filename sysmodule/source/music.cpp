@@ -88,6 +88,12 @@ static bool post(const Tags& t, const std::string& cover, u64 startSec, u32 durS
     return ok;
 }
 
+static std::string lower(std::string s) {
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return s;
+}
+
 // Apple's public album art search: nothing to upload, and it works where the
 // image hosts don't resolve. Only accepted when the artist matches.
 static std::string appleCover(const Tags& t) {
@@ -119,7 +125,7 @@ static std::string appleCover(const Tags& t) {
         for (size_t i = 0; i < json_object_array_length(list) && out.empty(); i++) {
             json_object* r = json_object_array_get_idx(list, i);
             if (!json_object_object_get_ex(r, "artistName", &v) ||
-                !strcasestr(json_object_get_string(v), t.artist.c_str())) continue;
+                lower(json_object_get_string(v)).find(lower(t.artist)) == std::string::npos) continue;
             if (json_object_object_get_ex(r, "artworkUrl100", &v)) out = json_object_get_string(v);
         }
     }
